@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.IO.Ports" Version="10.0.0" />
+    <ProjectReference Include="$(RadioLibraryPath)src\RadioLibrary.Dsp\RadioLibrary.Dsp.csproj" />
+    <InternalsVisibleTo Include="SpectrumAnalyzer.Tests" />
+    <Content Include="..\..\native\hackrf\*.*" CopyToOutputDirectory="PreserveNewest" LinkBase="native\hackrf" />
+  </ItemGroup>
+</Project>

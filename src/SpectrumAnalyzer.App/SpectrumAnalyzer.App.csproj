@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>SpectrumAnalyzer</AssemblyName>
+    <RootNamespace>SpectrumAnalyzer.App</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\SpectrumAnalyzer.Core\SpectrumAnalyzer.Core.csproj" />
+    <ProjectReference Include="$(RadioLibraryPath)src\RadioLibrary.Wpf\RadioLibrary.Wpf.csproj" />
+    <ProjectReference Include="$(UILibraryPath)src\UILibrary.Wpf\UILibrary.Wpf.csproj" />
+  </ItemGroup>
+</Project>

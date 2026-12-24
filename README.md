@@ -1,0 +1,50 @@
+# Spectrum Analyzer
+
+A spectrum analyzer for Windows that uses the radios you have. Receive only: it never transmits.
+
+![The FM band on the simulated radio](docs/fm-band.png)
+
+| Device | Range | Tested on hardware | Whole range takes |
+|---|---|---|---|
+| HackRF One | 1 MHz – 6 GHz | Yes | 0.74 s, swept by its firmware |
+| bladeRF 2.0 micro | 70 MHz – 6 GHz | Yes, at USB 2 speed only (8 MS/s) | About 25 s at USB 2 speed (estimated from partial sweeps) |
+| SDRplay RSP | 1 kHz – 2 GHz | Yes, RSPdx-R2 | 8 s or more |
+| tinySA, tinySA Ultra | By model | **No**: only against a simulated device | – |
+| Simulated radio | 1 MHz – 6 GHz | – | 0.7 s |
+
+## Build and run
+
+Needs Windows x64, the .NET 10 SDK, and [UILibrary](../UILibrary) and [RadioLibrary](../RadioLibrary) in folders beside this one (`Directory.Build.props` has the paths).
+
+```powershell
+dotnet run --project src/SpectrumAnalyzer.App
+```
+
+- **HackRF**: works as it is. `hackrf.dll` comes along, see [native/hackrf](native/hackrf/README.md).
+- **bladeRF**: install the bladeRF software of Nuand. Use a USB 3 port.
+- **SDRplay**: install the SDRplay API 3.
+- **tinySA**: plug it in. It is found as a serial port.
+
+## Use
+
+- Click the spectrum to move the chosen marker, right-click for another one. F5 runs and stops, Ctrl+P finds the peak, Ctrl+N the next one.
+- The wheel zooms into the trace you have. *Sweep this view* then measures only that part, with more detail.
+- Spans that fit beside the spike in the middle of the receiver are seen in real time. Wider ones are put together from tunings that leave the spike out. *Full bandwidth without gaps* sees all at once, with the spike.
+- **Levels are in dBFS, not dBm**, except with a tinySA. For dBm, measure a known signal and set *Level offset*. It holds for that frequency and gain only.
+- When *Overload* shows, reduce the gain: an overloaded radio shows signals that are not there.
+
+## Test
+
+```powershell
+dotnet test tests/SpectrumAnalyzer.Tests                   # needs no radio
+dotnet run --project tools/HardwareCheck -- hackrf         # part of a name; none takes all radios
+SpectrumAnalyzer.exe --snapshot <folder> [part of a name]  # pictures of the program at work
+```
+
+## Another radio
+
+Implement `IIqRadio` for one that gives samples, or `IAnalyzerDevice` for one that gives finished traces, and add it to `DeviceCatalog`.
+
+## License
+
+GPL-3.0-or-later, as UILibrary is. The libraries in `native/hackrf` have their own licenses.

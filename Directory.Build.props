@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The radio DLLs are 64-bit. -->
+    <PlatformTarget>x64</PlatformTarget>
+    <Version>0.1.0</Version>
+    <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
+    <!-- Checkouts next to this one. Override with -p:UILibraryPath=... -->
+    <UILibraryPath Condition="'$(UILibraryPath)' == ''">$(MSBuildThisFileDirectory)..\UILibrary\</UILibraryPath>
+    <RadioLibraryPath Condition="'$(RadioLibraryPath)' == ''">$(MSBuildThisFileDirectory)..\RadioLibrary\</RadioLibraryPath>
+  </PropertyGroup>
+</Project>
