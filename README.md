@@ -17,7 +17,7 @@ A spectrum analyzer for Windows that uses the radios you have. Receive only: it 
 
 ## Build and run
 
-Needs Windows x64, the .NET 10 SDK, and [RadioLibrary](../RadioLibrary) in a folder beside this one (`Directory.Build.props` has the path). [UILibrary](https://github.com/fredfeldman/UILibrary) 0.4.0 comes along as packages, in `packages`.
+Needs Windows x64, the .NET 10 SDK, and [RadioLibrary](https://github.com/fredfeldman/RadioLibrary) in a folder beside this one (`Directory.Build.props` has the path). [UILibrary](https://github.com/fredfeldman/UILibrary) 0.5.0 comes along as packages, in `packages`.
 
 ```powershell
 dotnet run --project src/SpectrumAnalyzer.App
@@ -50,6 +50,7 @@ dotnet run --project src/SpectrumAnalyzer.App
 dotnet test tests/SpectrumAnalyzer.Tests                   # needs no radio
 dotnet run --project tools/HardwareCheck -- hackrf         # part of a name; none takes all radios
 SpectrumAnalyzer.exe --snapshot <folder> [part of a name]  # pictures of the program at work
+powershell -File tools\release.ps1                         # a zip in artifacts, for a PC without .NET
 ```
 
 ## Another radio

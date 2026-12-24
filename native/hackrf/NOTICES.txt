@@ -1,7 +1,4 @@
-SDRTools includes these parts by others, each under its own licence.
-
-.NET 10 runtime and WPF      MIT; see dotnet-LICENSE.txt and dotnet-ThirdPartyNotices.txt
-                             https://github.com/dotnet
+Spectrum Analyzer uses these libraries by others for HackRF, each under its own licence.
 
 libusb-1.0.dll (1.0.23)      GNU LGPL 2.1 or later; see LGPL-2.1.txt
                              https://github.com/libusb/libusb
@@ -12,14 +9,8 @@ pthreadVC2.dll (2.9)         pthreads-win32, GNU LGPL 2.1; see LGPL-2.1.txt
 hackrf.dll (libhackrf)       BSD 3-clause, below
                              https://github.com/greatscottgadgets/hackrf
 
-vcruntime140.dll             Microsoft Visual C++ runtime, (c) Microsoft Corporation;
-                             the copy that comes with .NET
-
 hackrf.dll, libusb-1.0.dll and pthreadVC2.dll are separate files
 that the program loads, so you can replace them with your own builds.
-
-Map pictures are fetched from openstreetmap.org only when the map background
-is switched on: (c) OpenStreetMap contributors, openstreetmap.org/copyright.
 
 ----------------------------------------------------------------------------
 libhackrf

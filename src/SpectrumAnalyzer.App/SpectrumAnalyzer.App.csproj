@@ -8,6 +8,6 @@
   <ItemGroup>
     <ProjectReference Include="..\SpectrumAnalyzer.Core\SpectrumAnalyzer.Core.csproj" />
     <ProjectReference Include="$(RadioLibraryPath)src\RadioLibrary.Wpf\RadioLibrary.Wpf.csproj" />
-    <PackageReference Include="UILibrary.Wpf" Version="[0.4.0]" />
+    <PackageReference Include="UILibrary.Wpf" Version="[0.5.0]" />
   </ItemGroup>
 </Project>
