@@ -9,8 +9,7 @@
     <PlatformTarget>x64</PlatformTarget>
     <Version>0.1.0</Version>
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
-    <!-- Checkouts next to this one. Override with -p:UILibraryPath=... -->
-    <UILibraryPath Condition="'$(UILibraryPath)' == ''">$(MSBuildThisFileDirectory)..\UILibrary\</UILibraryPath>
+    <!-- The checkout next to this one. Override with -p:RadioLibraryPath=... -->
     <RadioLibraryPath Condition="'$(RadioLibraryPath)' == ''">$(MSBuildThisFileDirectory)..\RadioLibrary\</RadioLibraryPath>
   </PropertyGroup>
 </Project>
