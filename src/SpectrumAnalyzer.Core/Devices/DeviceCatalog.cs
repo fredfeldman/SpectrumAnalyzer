@@ -11,7 +11,7 @@ public sealed record DeviceEntry(string Id, string Name, Func<IAnalyzerDevice> O
 }
 
 /// <summary>Finds what is connected.</summary>
-public static class DeviceCatalog
+public static unsafe class DeviceCatalog
 {
     public static DeviceEntry Simulated { get; } = new("simulated", "Simulated radio", () => new IqAnalyzer(new SimulatedRadio()));
 
@@ -36,6 +36,29 @@ public static class DeviceCatalog
                 if (serial is null) { problem?.Invoke("A HackRF is in use by another program."); continue; }
                 found.Add(new("hackrf:" + serial, $"HackRF ({Short(serial.TrimStart('0'))})", () => new IqAnalyzer(new HackRfRadio(serial))));
             }
+        });
+        // After the HackRF: its libusb, which comes along, then serves these too.
+        Look("RTL-SDR", () =>
+        {
+            if (!RtlSdrApi.TryLoad()) return;
+            foreach (var dongle in RtlSdrApi.List())
+            {
+                if (dongle.Serial is not { } serial) { problem?.Invoke("An RTL-SDR is in use by another program, or lacks the WinUSB driver, which Zadig installs."); continue; }
+                string number = dongle.Copy > 0 ? $"{serial} #{dongle.Copy + 1}" : serial;
+                found.Add(new("rtlsdr:" + number, $"{(dongle.IsBlogV4 ? "RTL-SDR Blog V4" : "RTL-SDR")} ({number})", () => new IqAnalyzer(new RtlSdrRadio(serial, dongle.Copy))));
+            }
+        });
+        Look("Airspy", () =>
+        {
+            if (!AirspyApi.TryLoad()) return;
+            foreach (ulong serial in AirspyCommon.List(AirspyApi.ListDevices))
+                found.Add(new($"airspy:{serial:X16}", $"Airspy ({serial:X16})", () => new IqAnalyzer(AirspyRadio.Open(serial))));
+        });
+        Look("Airspy HF+", () =>
+        {
+            if (!AirspyHfApi.TryLoad()) return;
+            foreach (ulong serial in AirspyCommon.List(AirspyHfApi.ListDevices))
+                found.Add(new($"airspyhf:{serial:X16}", $"Airspy HF+ ({serial:X16})", () => new IqAnalyzer(AirspyHfRadio.Open(serial))));
         });
         Look("SDRplay", () =>
         {

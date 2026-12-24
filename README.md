@@ -7,8 +7,11 @@ A spectrum analyzer for Windows that uses the radios you have. Receive only: it 
 | Device | Range | Tested on hardware | Whole range takes |
 |---|---|---|---|
 | HackRF One | 1 MHz – 6 GHz | Yes | 0.74 s, swept by its firmware |
-| bladeRF 2.0 micro | 70 MHz – 6 GHz | Yes, at USB 2 speed only (8 MS/s) | About 25 s at USB 2 speed (estimated from partial sweeps) |
+| bladeRF 2.0 micro | 70 MHz – 6 GHz | Yes | 4.4 s in a USB 3 port, about 25 s at USB 2 speed (estimated) |
 | SDRplay RSP | 1 kHz – 2 GHz | Yes, RSPdx-R2 | 8 s or more |
+| RTL-SDR | 24 MHz – 1.766 GHz, by tuner; Blog V4 from 500 kHz | **No**: only against a stand-in for its library | – |
+| Airspy R2, Mini | 24 MHz – 1.75 GHz | **No**: only against a stand-in for its library | – |
+| Airspy HF+ | 9 kHz – 31 MHz, 60 – 260 MHz | **No**: only against a stand-in for its library | – |
 | tinySA, tinySA Ultra | By model | **No**: only against a simulated device | – |
 | Simulated radio | 1 MHz – 6 GHz | – | 0.7 s |
 
@@ -23,6 +26,9 @@ dotnet run --project src/SpectrumAnalyzer.App
 - **HackRF**: works as it is. `hackrf.dll` comes along, see [native/hackrf](native/hackrf/README.md).
 - **bladeRF**: install the bladeRF software of Nuand. Use a USB 3 port.
 - **SDRplay**: install the SDRplay API 3.
+- **RTL-SDR**: needs `rtlsdr.dll`, and the WinUSB driver, which [Zadig](https://zadig.akeo.ie) installs. HF by direct sampling is not supported. Tuners with a hole in their range (E4000, FC2580) are used on the larger side of it only.
+- **Airspy**: needs `airspy.dll` for R2 and Mini, `airspyhf.dll` for HF+.
+- The libraries of RTL-SDR and Airspy do not come along. They are found when SDRangel is installed, or on the `PATH`. Or put them, with the libraries they need, in `native\rtlsdr` and `native\airspy` beside the program. All must be 64-bit.
 - **tinySA**: plug it in. It is found as a serial port.
 
 ## Use
