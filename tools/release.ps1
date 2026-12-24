@@ -35,5 +35,6 @@ $zip = "$root\artifacts\$name.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive $folder $zip
 $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-"$hash  $name.zip" | Set-Content "$root\artifacts\SHA256SUMS.txt" -Encoding ascii
+# With a plain line feed: sha256sum -c takes a carriage return for a part of the name
+"$hash  $name.zip`n" | Set-Content "$root\artifacts\SHA256SUMS.txt" -Encoding ascii -NoNewline
 "{0}: {1:0.0} MB, SHA-256 {2}" -f $zip, ((Get-Item $zip).Length / 1MB), $hash
