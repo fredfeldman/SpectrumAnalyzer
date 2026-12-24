@@ -52,6 +52,7 @@ public sealed class MainViewModel : Observable
         SingleCommand = new(Single, () => IsConnected);
         RefreshCommand = new(async () => await FindDevicesAsync(), () => !IsBusy);
         FullRangeCommand = new(FullRange, () => IsConnected);
+        ZoomBackCommand = new(ZoomBack, () => IsConnected && _zoomedFrom.Count > 0);
         ZoomInCommand = new(() => SetSpan(Center, Span / 2));
         ZoomOutCommand = new(() => SetSpan(Center, Span * 2));
         AutoScaleCommand = new(AutoScale, () => _latest is not null);
@@ -82,6 +83,7 @@ public sealed class MainViewModel : Observable
     public Command SingleCommand { get; }
     public Command RefreshCommand { get; }
     public Command FullRangeCommand { get; }
+    public Command ZoomBackCommand { get; }
     public Command ZoomInCommand { get; }
     public Command ZoomOutCommand { get; }
     public Command AutoScaleCommand { get; }
@@ -278,6 +280,23 @@ public sealed class MainViewModel : Observable
         Restart();
     }
 
+    private readonly Stack<(double Start, double Stop)> _zoomedFrom = new();
+
+    /// <summary>To a range that was chosen with the mouse. <see cref="ZoomBack"/> undoes it.</summary>
+    public void ZoomTo(double start, double stop)
+    {
+        var before = (_start, _stop);
+        SetSpan((start + stop) / 2, stop - start);
+        if (before == (_start, _stop)) return;
+        _zoomedFrom.Push(before);
+        System.Windows.Input.CommandManager.InvalidateRequerySuggested();
+    }
+
+    private void ZoomBack()
+    {
+        if (_zoomedFrom.TryPop(out var before)) SetRange(before.Start, before.Stop);
+    }
+
     private void RaiseRange()
     {
         foreach (string name in new[] { nameof(Center), nameof(Span), nameof(CenterMHz), nameof(SpanMHz), nameof(StartMHz), nameof(StopMHz) }) Raise(name);
@@ -457,9 +476,29 @@ public sealed class MainViewModel : Observable
     private void ShowMarks()
     {
         Marks = [.. Markers.Select(m => new RfMarker(m.Hz, m.Name))];
-        Bands = ShowChannel ? [new(ChannelCenter - _channelWidth / 2, ChannelCenter + _channelWidth / 2, "Channel")] : [];
+        ShowBands();
         UpdateReadouts();
     }
+
+    private static readonly System.Windows.Media.Brush ChoiceBrush = MakeChoiceBrush();
+    private static System.Windows.Media.Brush MakeChoiceBrush()
+    {
+        var brush = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromArgb(90, 80, 160, 255));
+        brush.Freeze();
+        return brush;
+    }
+
+    private void ShowBands((double Start, double Stop)? choice = null)
+    {
+        var bands = new List<RfBand>();
+        if (ShowChannel) bands.Add(new(ChannelCenter - _channelWidth / 2, ChannelCenter + _channelWidth / 2, "Channel"));
+        if (choice is { } c) bands.Add(new(c.Start, c.Stop, Text.Bandwidth(c.Stop - c.Start), ChoiceBrush));
+        Bands = bands;
+    }
+
+    /// <summary>The range that the mouse is choosing.</summary>
+    public void ShowChoice(double start, double stop) => ShowBands((start, stop));
+    public void HideChoice() => ShowBands();
 
     /// <summary>Moves the chosen marker, or makes the first one.</summary>
     public void PlaceMarker(double hz)

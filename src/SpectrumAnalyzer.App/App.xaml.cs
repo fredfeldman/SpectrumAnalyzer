@@ -66,6 +66,17 @@ public partial class App : Application
         model.Theme = "ModernDark";
         model.ShowMaxHold = model.ShowChannel = false;
         model.ClearMarkers();
+        System.Windows.Point At(double hz) => new(window.Spectrum.PositionOf(hz), window.Spectrum.PlotArea.Top + 40);
+        window.SpectrumDrag.Press(At(96.8e6), shift: false);
+        window.SpectrumDrag.Move(At(93e6));
+        await Task.Delay(300);
+        await Save("drag");
+        window.SpectrumDrag.Release(At(93e6));
+        await Task.Delay(1500);
+        await Save("zoomed");
+        model.ZoomBackCommand.Execute(null);
+        await Task.Delay(1000);
+        await Save("back");
         model.FullRange();
         await Task.Delay(6000);
         model.AutoScale();

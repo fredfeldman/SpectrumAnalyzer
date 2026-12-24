@@ -20,6 +20,8 @@ public partial class MainWindow : UiWindow
         DataContext = model;
         ThemeManager.Apply(Application.Current, model.Theme);
         model.PropertyChanged += OnModelChanged;
+        SpectrumDrag = new(Spectrum, model.ShowChoice, model.HideChoice, model.ZoomTo);
+        _ = new DragZoom(Waterfall, model.ShowChoice, model.HideChoice, model.ZoomTo);
         model.HistoryCleared += () =>
         {
             Spectrum.ResetView();
@@ -30,6 +32,7 @@ public partial class MainWindow : UiWindow
     }
 
     public MainViewModel Model { get; }
+    internal DragZoom SpectrumDrag { get; }
 
     internal void ShowLevelPane() => Host.Activate(LevelPane);
 

@@ -34,7 +34,8 @@ dotnet run --project src/SpectrumAnalyzer.App
 ## Use
 
 - Click the spectrum to move the chosen marker, right-click for another one. F5 runs and stops, Ctrl+P finds the peak, Ctrl+N the next one.
-- The wheel zooms into the trace you have. *Sweep this view* then measures only that part, with more detail.
+- Drag across the spectrum or the waterfall to zoom: that range is swept with more detail. Alt+Left goes back, Esc gives up while you drag.
+- The wheel zooms into the trace you have, and Shift with a drag moves it. *Sweep this view* then measures only that part, with more detail.
 - Spans that fit beside the spike in the middle of the receiver are seen in real time. Wider ones are put together from tunings that leave the spike out. *Full bandwidth without gaps* sees all at once, with the spike.
 - *Steady the trace* takes flicker out of the drawn trace and its holds. The marker table, channel power, the waterfall and CSV files keep the true levels.
 - **Levels are in dBFS, not dBm**, except with a tinySA. For dBm, measure a known signal and set *Level offset*. It holds for that frequency and gain only.
