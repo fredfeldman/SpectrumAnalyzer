@@ -8,6 +8,8 @@ public sealed class IqAnalyzer(IIqRadio radio) : IAnalyzerDevice
 {
     /// <summary>The least time between two traces. More would not be seen.</summary>
     private static readonly TimeSpan FrameTime = TimeSpan.FromMilliseconds(30);
+    /// <summary>The most samples that are worked out at once.</summary>
+    private static readonly TimeSpan TogetherTime = TimeSpan.FromMilliseconds(10);
     /// <summary>How often a sweep that takes longer shows what it has.</summary>
     internal static readonly TimeSpan PartialTime = TimeSpan.FromMilliseconds(120);
     internal const float OverloadLevel = 0.98f;
@@ -56,9 +58,13 @@ public sealed class IqAnalyzer(IIqRadio radio) : IAnalyzerDevice
 
     private void RunRealTime(SweepPlan plan, AnalyzerSettings settings, Action<SweepFrame> sink, CancellationToken stop)
     {
-        var spectrum = new PowerSpectrum(plan.FftSize, settings.Window);
+        // One core is too slow for the fast rates, so several pieces are worked out at once.
+        int together = (int)Math.Clamp(TogetherTime.TotalSeconds * plan.Mode.Rate / plan.FftSize, 1, Math.Clamp(Environment.ProcessorCount / 2, 1, 8));
+        var spectra = Enumerable.Range(0, together).Select(_ => new PowerSpectrum(plan.FftSize, settings.Window)).ToArray();
+        var peaks = new float[together];
         var trace = new TraceBuilder(plan.Start, plan.Stop, plan.Points, settings.Detector);
-        var iq = new float[2 * plan.FftSize];
+        var iq = new float[2 * plan.FftSize * together];
+        bool lost = false;
         var hop = plan.Hops[0];
         long at = radio.Tune(hop.Lo);
         string method = $"Real time, {plan.Mode.Rate / 1e6:0.##} MS/s, FFT {plan.FftSize}";
@@ -68,14 +74,18 @@ public sealed class IqAnalyzer(IIqRadio radio) : IAnalyzerDevice
         {
             stop.ThrowIfCancellationRequested();
             ApplyPending();
-            at = radio.Ring.Read(iq, at, stop);
-            peak = Math.Max(peak, spectrum.Compute(iq));
-            trace.Add(spectrum.Power, hop.Lo, plan.Mode.Rate, hop.Keep[0]);
+            long next = radio.Ring.Read(iq, at, stop);
+            lost |= next != at + iq.Length / 2;
+            at = next;
+            if (together == 1) peaks[0] = spectra[0].Compute(iq);
+            else Parallel.For(0, together, i => peaks[i] = spectra[i].Compute(iq.AsSpan(2 * plan.FftSize * i, 2 * plan.FftSize)));
+            peak = Math.Max(peak, peaks.Max());
+            foreach (var spectrum in spectra) trace.Add(spectrum.Power, hop.Lo, plan.Mode.Rate, hop.Keep[0]);
             if (clock.Elapsed < FrameTime) continue;
-            sink(Frame(plan, trace, true, clock.Elapsed, peak, method));
+            sink(Frame(plan, trace, true, clock.Elapsed, peak, method) with { Gapless = !lost, Lost = lost });
             trace.Restart();
             clock.Restart();
-            peak = 0;
+            (peak, lost) = (0, false);
         }
     }
 

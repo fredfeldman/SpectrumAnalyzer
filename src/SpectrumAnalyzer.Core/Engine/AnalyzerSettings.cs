@@ -41,6 +41,10 @@ public sealed record SweepFrame
     public bool Complete { get; init; } = true;
     /// <summary>The time from one trace to the next.</summary>
     public TimeSpan SweepTime { get; init; }
+    /// <summary>The radio looked at all of the span all the time, so nothing short was missed.</summary>
+    public bool Gapless { get; init; }
+    /// <summary>The computer was too slow for the radio, so samples of this trace are gone.</summary>
+    public bool Lost { get; init; }
     /// <summary>The converter of the radio was at its limit, so there may be signals that do not exist.</summary>
     public bool Overload { get; init; }
     /// <summary>For people: "Real time, 20 MS/s", "Firmware sweep".</summary>

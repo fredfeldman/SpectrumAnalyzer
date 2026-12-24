@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.IO;
@@ -50,6 +51,8 @@ public sealed class MainViewModel : Observable
         _palette = Palettes.FirstOrDefault(c => c.Name == settings.Palette) ?? Palettes[0];
         _averageCount = Math.Max(1, settings.AverageCount);
         _steady = SteadyChoices.FirstOrDefault(c => c.Value == settings.Steady) ?? SteadyChoices[1];
+        _logBursts = settings.LogBursts;
+        _burstRise = BurstRiseChoices.FirstOrDefault(c => c.Value == settings.BurstRise) ?? BurstRiseChoices[1];
         (_reference, _range, _theme) = (settings.ReferenceLevel, settings.LevelRange, Themes.Any(t => t.Name == settings.Theme) ? settings.Theme : Themes[0].Name);
 
         RunCommand = new(() => IsRunning = !IsRunning, () => IsConnected);
@@ -66,7 +69,9 @@ public sealed class MainViewModel : Observable
         DeleteMarkerCommand = new(DeleteMarker, () => SelectedMarker is not null);
         ClearMarkersCommand = new(ClearMarkers, () => Markers.Count > 0);
         CenterMarkerCommand = new(() => SetSpan(SelectedMarker!.Hz, Span), () => SelectedMarker is not null);
-        _timer = new(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => UpdateReadouts(), _dispatcher);
+        ClearBurstsCommand = new(ClearBursts, () => Bursts.Count > 0);
+        ZoomToBurstCommand = new(ZoomToBurst, () => IsConnected && ChosenBurst is not null);
+        _timer = new(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => { ShowNewBursts(); UpdateReadouts(); }, _dispatcher);
     }
 
     // ── Feeds ──
@@ -96,6 +101,8 @@ public sealed class MainViewModel : Observable
     public Command DeleteMarkerCommand { get; }
     public Command ClearMarkersCommand { get; }
     public Command CenterMarkerCommand { get; }
+    public Command ClearBurstsCommand { get; }
+    public Command ZoomToBurstCommand { get; }
 
     // ── Device ──
 
@@ -172,7 +179,7 @@ public sealed class MainViewModel : Observable
                 var gain = device.Gains[i];
                 double value = Math.Clamp(memory.Gains.GetValueOrDefault(gain.Name, gain.Default), gain.Minimum, gain.Maximum);
                 device.SetGain(i, value);
-                Gains.Add(new(gain, value, v => { device.SetGain(index, v); memory.Gains[gain.Name] = v; }));
+                Gains.Add(new(gain, value, v => { device.SetGain(index, v); memory.Gains[gain.Name] = v; _resetBursts = true; }));
             }
             Inputs = device.Inputs;
             _input = Math.Clamp(memory.Input, 0, Math.Max(0, device.Inputs.Count - 1));
@@ -240,7 +247,7 @@ public sealed class MainViewModel : Observable
         if (!_save) return;
         (_settings.Start, _settings.Stop, _settings.Rbw, _settings.Window, _settings.Detector) = (_start, _stop, Rbw.Value, Window.Value.ToString(), Detector.Value.ToString());
         (_settings.AverageCount, _settings.ReferenceLevel, _settings.LevelRange, _settings.Palette, _settings.Theme) = (_averageCount, ReferenceLevel, LevelRange, Palette.Name, Theme);
-        _settings.Steady = Steady.Value;
+        (_settings.Steady, _settings.LogBursts, _settings.BurstRise) = (Steady.Value, LogBursts, BurstRise.Value);
         _settings.Layout = layout;
         _settings.Save();
     }
@@ -379,6 +386,7 @@ public sealed class MainViewModel : Observable
         {
             if (value < 0 || !Set(ref _input, value) || _session is not { } s || Device is null) return;
             s.Device.SetInput(value);
+            _resetBursts = true;
             MemoryOf(Device).Input = value;
         }
     }
@@ -436,7 +444,7 @@ public sealed class MainViewModel : Observable
 
     private void Restart()
     {
-        _resetAverage = true;
+        _resetAverage = _resetBursts = true;
         _whole = null;
         if (!IsRunning) return;
         _single = false;
@@ -455,6 +463,7 @@ public sealed class MainViewModel : Observable
     private void OnFrame(SweepFrame frame)
     {
         if (_resetAverage) { _resetAverage = false; _average.Reset(); _steadier.Reset(); }
+        FindBursts(frame);
         _average.Count = _averageCount;
         // A half-made sweep would jump against the average.
         if (!frame.Complete && _average.Count > 1 && _latest is { Complete: true } now && now.StartHz == frame.StartHz && now.StepHz == frame.StepHz) return;
@@ -502,6 +511,7 @@ public sealed class MainViewModel : Observable
     {
         var bands = new List<RfBand>();
         if (ShowChannel) bands.Add(new(ChannelCenter - _channelWidth / 2, ChannelCenter + _channelWidth / 2, "Channel"));
+        if (ChosenBurst is { } b) bands.Add(new(b.Center - b.Width / 2, b.Center + b.Width / 2, "Burst"));
         if (choice is { } c) bands.Add(new(c.Start, c.Stop, Text.Bandwidth(c.Stop - c.Start), ChoiceBrush));
         Bands = bands;
     }
@@ -574,6 +584,122 @@ public sealed class MainViewModel : Observable
     public string ChannelDensity { get => _channelDensity; private set => Set(ref _channelDensity, value); }
     public string ChannelOccupied { get => _channelOccupied; private set => Set(ref _channelOccupied, value); }
 
+    // ── Bursts ──
+
+    private const int MostBursts = 5000;
+    private readonly BurstDetector _burstDetector = new(); // only on the thread of the device
+    private readonly ConcurrentQueue<BurstRow> _newBursts = new();
+    private readonly BurstGroups _burstGroups = new();
+    private readonly Dictionary<BurstGroup, BurstGroupRow> _burstGroupRows = [];
+    private volatile bool _logBursts, _resetBursts, _burstsReady, _burstsGapless;
+    private long _burstsLost = -LostNoteTime;
+    private const int LostNoteTime = 5000;
+
+    /// <summary>Newest first.</summary>
+    public ObservableCollection<BurstRow> Bursts { get; } = [];
+    public ObservableCollection<BurstGroupRow> BurstGroups { get; } = [];
+    public IReadOnlyList<Choice<double>> BurstRiseChoices { get; } = [new("8 dB: finds more", 8), new("10 dB", 10), new("15 dB", 15), new("20 dB: only strong ones", 20)];
+    private Choice<double> _burstRise;
+    public Choice<double> BurstRise { get => _burstRise; set { if (value is not null) Set(ref _burstRise, value); } }
+    public bool LogBursts
+    {
+        get => _logBursts;
+        set
+        {
+            if (value == _logBursts) return;
+            _resetBursts = true;
+            _logBursts = value;
+            Raise();
+            UpdateBurstNote();
+        }
+    }
+    private string _burstNote = "";
+    public string BurstNote { get => _burstNote; private set => Set(ref _burstNote, value); }
+
+    private BurstRow? _selectedBurst;
+    private BurstGroupRow? _selectedBurstGroup;
+    /// <summary>One of the two lists has the choice.</summary>
+    public BurstRow? SelectedBurst
+    {
+        get => _selectedBurst;
+        set
+        {
+            if (!Set(ref _selectedBurst, value)) return;
+            if (value is not null) SelectedBurstGroup = null;
+            ShowBands();
+        }
+    }
+    public BurstGroupRow? SelectedBurstGroup
+    {
+        get => _selectedBurstGroup;
+        set
+        {
+            if (!Set(ref _selectedBurstGroup, value)) return;
+            if (value is not null) SelectedBurst = null;
+            ShowBands();
+        }
+    }
+    private (double Center, double Width)? ChosenBurst =>
+        _selectedBurst is { } b ? (b.Burst.Center, b.Burst.Width) : _selectedBurstGroup is { } g ? (g.Group.Center, g.Group.Width) : null;
+
+    /// <summary>On the thread of the device.</summary>
+    private void FindBursts(SweepFrame frame)
+    {
+        if (_resetBursts) { _resetBursts = false; _burstDetector.Reset(); }
+        if (!_logBursts || !frame.Complete || _single) return;
+        _burstDetector.Rise = _burstRise.Value;
+        var found = _burstDetector.Add(frame);
+        (_burstsReady, _burstsGapless) = (_burstDetector.Ready, frame.Gapless || frame.Lost);
+        if (frame.Lost) _burstsLost = Environment.TickCount64;
+        if (found.Count == 0) return;
+        double offset = _offset;
+        string unit = LevelUnit;
+        foreach (var burst in found) _newBursts.Enqueue(new(burst with { Level = burst.Level + offset }, unit));
+    }
+
+    private void ShowNewBursts()
+    {
+        UpdateBurstNote();
+        while (_newBursts.TryDequeue(out var row))
+        {
+            Bursts.Insert(0, row);
+            if (Bursts.Count > MostBursts) Bursts.RemoveAt(Bursts.Count - 1);
+            var group = _burstGroups.Add(row.Burst, out var dropped);
+            if (dropped is not null && _burstGroupRows.Remove(dropped, out var old)) BurstGroups.Remove(old);
+            if (_burstGroupRows.TryGetValue(group, out var known)) { known.Update(); continue; }
+            _burstGroupRows[group] = known = new(group);
+            BurstGroups.Insert(BurstGroups.Count(g => g.Group.Center < group.Center), known);
+        }
+    }
+
+    private void UpdateBurstNote() => BurstNote =
+        !LogBursts ? "" :
+        !IsRunning ? "Stopped." :
+        !_burstsReady || _resetBursts ? "Learning what is usual here…" :
+        Environment.TickCount64 - Volatile.Read(ref _burstsLost) < LostNoteTime ? "The computer is too slow for this span, so some bursts are missed. Choose a smaller span." :
+        _burstsGapless ? "Watching all of the span, all the time." :
+        "The radio hops over this span, so it misses many short bursts. Choose a smaller span, or Full bandwidth without gaps.";
+
+    public void ClearBursts()
+    {
+        _newBursts.Clear();
+        (SelectedBurst, SelectedBurstGroup) = (null, null);
+        Bursts.Clear();
+        BurstGroups.Clear();
+        _burstGroups.Clear();
+        _burstGroupRows.Clear();
+    }
+
+    private void ZoomToBurst()
+    {
+        if (ChosenBurst is not { } b) return;
+        double half = Math.Max(50e3, 2.5 * b.Width);
+        ZoomTo(b.Center - half, b.Center + half);
+    }
+
+    public void ExportBursts(string path) => SaveFile(path, "The bursts are saved.", "The bursts are not saved",
+        file => Engine.BurstGroups.WriteCsv(file, Bursts.Reverse().Select(r => r.Burst), Bursts.Count > 0 ? Bursts[0].Unit : LevelUnit));
+
     // ── Readouts ──
 
     private string _status = "", _rbwText = "–", _sweepText = "–", _rateText = "–";
@@ -612,12 +738,16 @@ public sealed class MainViewModel : Observable
 
     public void ExportCsv(string path)
     {
-        if (_latest is not { } f) return;
+        if (_latest is { } f) SaveFile(path, "The trace is saved.", "The trace is not saved", file => Measure.WriteCsv(file, f, LevelUnit));
+    }
+
+    private void SaveFile(string path, string done, string failed, Action<StreamWriter> write)
+    {
         try
         {
-            using (var file = new StreamWriter(path)) Measure.WriteCsv(file, f, LevelUnit);
-            Notifications.Show("The trace is saved.", Tone.Success);
+            using (var file = new StreamWriter(path)) write(file);
+            Notifications.Show(done, Tone.Success);
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Notifications.Show(e.Message, Tone.Danger, "The trace is not saved"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Notifications.Show(e.Message, Tone.Danger, failed); }
     }
 }

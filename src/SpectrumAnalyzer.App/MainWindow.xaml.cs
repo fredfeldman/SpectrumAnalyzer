@@ -42,6 +42,7 @@ public partial class MainWindow : UiWindow
     internal DragZoom SpectrumDrag { get; }
 
     internal void ShowLevelPane() => Host.Activate(LevelPane);
+    internal void ShowBurstsPane() => Host.Activate(BurstsPane);
 
     private void ApplyTheme()
     {
@@ -75,6 +76,13 @@ public partial class MainWindow : UiWindow
         if (Model.Latest is null) { Model.Notifications.Show("There is no trace yet. Run a sweep first."); return; }
         var dialog = new SaveFileDialog { Filter = "CSV files (*.csv)|*.csv", FileName = $"Trace {DateTime.Now:yyyy-MM-dd HHmmss}.csv" };
         if (dialog.ShowDialog(this) == true) Model.ExportCsv(dialog.FileName);
+    }
+
+    private void OnExportBursts(object sender, RoutedEventArgs e)
+    {
+        if (Model.Bursts.Count == 0) { Model.Notifications.Show("There are no bursts in the list yet. Turn on Log bursts in the Bursts pane."); return; }
+        var dialog = new SaveFileDialog { Filter = "CSV files (*.csv)|*.csv", FileName = $"Bursts {DateTime.Now:yyyy-MM-dd HHmmss}.csv" };
+        if (dialog.ShowDialog(this) == true) Model.ExportBursts(dialog.FileName);
     }
 
     private void OnSavePicture(object sender, RoutedEventArgs e)

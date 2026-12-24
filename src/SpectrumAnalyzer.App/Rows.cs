@@ -1,4 +1,5 @@
 using System.Globalization;
+using SpectrumAnalyzer.Engine;
 
 namespace SpectrumAnalyzer.App;
 
@@ -39,6 +40,32 @@ public sealed class MarkerRow(int number, double hz) : Observable
     /// <summary>From the first marker.</summary>
     public string Delta { get => _delta; set => Set(ref _delta, value); }
     public string DeltaLevel { get => _deltaLevel; set => Set(ref _deltaLevel, value); }
+}
+
+public sealed class BurstRow(Burst burst, string unit)
+{
+    public Burst Burst => burst;
+    public string Unit => unit;
+    public string Time => burst.Start.ToLocalTime().ToString("HH:mm:ss.f", CultureInfo.CurrentCulture);
+    public string Frequency => Text.Frequency(burst.Center);
+    public string Width => Text.Bandwidth(Math.Round(burst.Width / 100) * 100);
+    /// <summary>One trace tells only the most it can be.</summary>
+    public string Length => (burst.Traces == 1 ? "≤ " : "") + Text.Time(burst.Length);
+    public string Level => $"{burst.Level:0.0}";
+}
+
+public sealed class BurstGroupRow(BurstGroup group) : Observable
+{
+    public BurstGroup Group => group;
+    public string Frequency => Text.Frequency(group.Center);
+    public string Width => Text.Bandwidth(Math.Round(group.Width / 100) * 100);
+    public int Count => group.Count;
+    public string Level => $"{group.Level:0.0}";
+    public string Last => group.Last.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture);
+    public string Period => group.Period is { } p ? $"{p.TotalSeconds:0.0#} s" : "";
+    public double PeriodSeconds => group.Period?.TotalSeconds ?? double.PositiveInfinity;
+
+    public void Update() => Raise(""); // all of them
 }
 
 internal static class Text

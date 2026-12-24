@@ -80,6 +80,16 @@ public partial class App : Application
         model.ZoomBackCommand.Execute(null);
         await Task.Delay(1000);
         await Save("back");
+        model.SetRange(915e6, 917e6);
+        window.ShowBurstsPane();
+        model.LogBursts = true;
+        await Task.Delay(14000);
+        model.AutoScale();
+        model.SelectedBurstGroup = model.BurstGroups.FirstOrDefault();
+        await Task.Delay(300);
+        await Save("bursts");
+        model.LogBursts = false;
+        model.ClearBursts();
         model.FullRange();
         await Task.Delay(6000);
         model.AutoScale();
