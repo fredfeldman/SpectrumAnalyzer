@@ -32,6 +32,42 @@ public class MeasureTests
     }
 
     [Fact]
+    public void Steadying_calms_noise_but_shows_a_signal_at_once()
+    {
+        var steady = new TraceSteady();
+        steady.Add(Frame(-90, -90, float.NaN), 0, 0.25);
+        var next = steady.Add(Frame(-84, -40, -90), 0.03, 0.25);
+        Assert.InRange(next[0], -89.5f, -89f);
+        Assert.Equal([-40, -90], next[1..]);
+        for (int i = 0; i < 50; i++) next = steady.Add(Frame(-84, -90, -90), 0.03, 0.25);
+        Assert.Equal(-84, next[0], 0.1f);
+        Assert.Equal(-90, next[1], 0.2f);
+    }
+
+    [Fact]
+    public void Steadying_does_not_depend_on_how_fast_traces_come()
+    {
+        float After(int traces)
+        {
+            var steady = new TraceSteady();
+            steady.Add(Frame(-60), 0, 0.25);
+            float level = 0;
+            for (int i = 0; i < traces; i++) level = steady.Add(Frame(-90), 0.3 / traces, 0.25)[0];
+            return level;
+        }
+        Assert.Equal(After(2), After(30), 0.01f);
+    }
+
+    [Fact]
+    public void Steadying_begins_again_with_another_span_and_does_nothing_when_off()
+    {
+        var steady = new TraceSteady();
+        steady.Add(Frame(-90), 0, 0.25);
+        Assert.Equal(-85, steady.Add(Frame(-85) with { StartHz = 5 }, 0.03, 0.25)[0]);
+        Assert.Equal(-88, steady.Add(Frame(-88) with { StartHz = 5 }, 0.03, 0)[0]);
+    }
+
+    [Fact]
     public void Csv_has_a_decimal_point_in_every_language()
     {
         var before = System.Globalization.CultureInfo.CurrentCulture;

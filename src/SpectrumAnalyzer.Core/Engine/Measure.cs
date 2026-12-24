@@ -118,3 +118,37 @@ public sealed class TraceAverage
         return f with { Levels = levels };
     }
 }
+
+/// <summary>
+/// Takes the flicker out of a trace, for the eye only: it averages dB, which shows noise a little low.
+/// It goes by time, so it looks the same however fast the traces come.
+/// </summary>
+public sealed class TraceSteady
+{
+    /// <summary>In dB: what rises by more is a signal and no flicker, and shows at once.</summary>
+    public const float Jump = 10;
+
+    private float[] _levels = [];
+    private double _start, _step;
+
+    public void Reset() => _levels = [];
+
+    /// <param name="passed">In seconds, since the last trace.</param>
+    /// <param name="time">In seconds: how slowly the trace follows. 0 does nothing.</param>
+    public float[] Add(SweepFrame f, double passed, double time)
+    {
+        if (time <= 0 || _levels.Length != f.Levels.Length || _start != f.StartHz || _step != f.StepHz)
+        {
+            (_start, _step) = (f.StartHz, f.StepHz);
+            return _levels = f.Levels;
+        }
+        float weight = (float)(1 - Math.Exp(-passed / time));
+        var next = new float[_levels.Length];
+        for (int i = 0; i < next.Length; i++)
+        {
+            float before = _levels[i], now = f.Levels[i];
+            next[i] = float.IsFinite(before) && now <= before + Jump ? before + (now - before) * weight : now;
+        }
+        return _levels = next;
+    }
+}

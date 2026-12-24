@@ -22,6 +22,9 @@ public sealed class MainViewModel : Observable
     private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
     private readonly DispatcherTimer _timer;
     private readonly TraceAverage _average = new();
+    private readonly TraceSteady _steadier = new();
+    private long _steadied;
+    private volatile bool _single;
     private readonly SemaphoreSlim _switching = new(1);
     private AnalyzerSession? _session;
     private volatile SweepFrame? _latest, _whole; // whole: the last one that was not on its way
@@ -42,6 +45,7 @@ public sealed class MainViewModel : Observable
         _detector = DetectorChoices.FirstOrDefault(c => c.Value.ToString() == settings.Detector) ?? DetectorChoices[0];
         _palette = Palettes.FirstOrDefault(c => c.Name == settings.Palette) ?? Palettes[0];
         _averageCount = Math.Max(1, settings.AverageCount);
+        _steady = SteadyChoices.FirstOrDefault(c => c.Value == settings.Steady) ?? SteadyChoices[1];
         (_reference, _range, _theme) = (settings.ReferenceLevel, settings.LevelRange, settings.Theme);
 
         RunCommand = new(() => IsRunning = !IsRunning, () => IsConnected);
@@ -232,6 +236,7 @@ public sealed class MainViewModel : Observable
         if (!_save) return;
         (_settings.Start, _settings.Stop, _settings.Rbw, _settings.Window, _settings.Detector) = (_start, _stop, Rbw.Value, Window.Value.ToString(), Detector.Value.ToString());
         (_settings.AverageCount, _settings.ReferenceLevel, _settings.LevelRange, _settings.Palette, _settings.Theme) = (_averageCount, ReferenceLevel, LevelRange, Palette.Name, Theme);
+        _settings.Steady = Steady.Value;
         _settings.Layout = layout;
         _settings.Save();
     }
@@ -328,6 +333,11 @@ public sealed class MainViewModel : Observable
     public bool FullBandwidth { get => _fullBandwidth; set { if (Set(ref _fullBandwidth, value)) Restart(); } }
     public decimal? AverageCount { get => _averageCount; set { _averageCount = (int)(value ?? 1); _resetAverage = true; Raise(); } }
 
+    public IReadOnlyList<Choice<double>> SteadyChoices { get; } = [new("Off", 0), new("A little", 0.25), new("More", 0.6), new("Most", 1.5)];
+    private Choice<double> _steady; // read by the thread of the device
+    /// <summary>Only for the trace that is drawn. Markers, measurements, the waterfall and files have the true levels.</summary>
+    public Choice<double> Steady { get => _steady; set { if (value is not null) Set(ref _steady, value); } }
+
     private bool _showMaxHold, _showMinHold, _showPeaks = true, _showWaterfall = true;
     public bool ShowMaxHold { get => _showMaxHold; set => Set(ref _showMaxHold, value); }
     public bool ShowMinHold { get => _showMinHold; set => Set(ref _showMinHold, value); }
@@ -399,13 +409,15 @@ public sealed class MainViewModel : Observable
     {
         _resetAverage = true;
         _whole = null;
-        if (IsRunning) _session?.Start(Request);
+        if (!IsRunning) return;
+        _single = false;
+        _session?.Start(Request);
     }
 
     private void Single()
     {
         if (_session is not { } session) return;
-        _isRunning = true;
+        _isRunning = _single = true;
         foreach (string name in new[] { nameof(IsRunning), nameof(RunText), nameof(RunGlyph) }) Raise(name);
         session.Start(Request, single: true);
     }
@@ -413,7 +425,7 @@ public sealed class MainViewModel : Observable
     /// <summary>On the thread of the device.</summary>
     private void OnFrame(SweepFrame frame)
     {
-        if (_resetAverage) { _resetAverage = false; _average.Reset(); }
+        if (_resetAverage) { _resetAverage = false; _average.Reset(); _steadier.Reset(); }
         _average.Count = _averageCount;
         // A half-made sweep would jump against the average.
         if (!frame.Complete && _average.Count > 1 && _latest is { Complete: true } now && now.StartHz == frame.StartHz && now.StepHz == frame.StepHz) return;
@@ -422,7 +434,10 @@ public sealed class MainViewModel : Observable
         if (offset != 0) shown = shown with { Levels = Array.ConvertAll(shown.Levels, v => v + offset) };
         _latest = shown;
         double span = shown.StopHz - shown.StartHz, center = shown.StartHz + span / 2;
-        SpectrumFeed.Push(shown.Levels, center, span);
+        long came = Stopwatch.GetTimestamp();
+        // After a single sweep nothing comes that the trace could follow, so it shows as it is.
+        SpectrumFeed.Push(_steadier.Add(shown, Stopwatch.GetElapsedTime(_steadied, came).TotalSeconds, _single ? 0 : _steady.Value), center, span);
+        _steadied = came;
         if (!frame.Complete) return;
         _whole = shown;
         WaterfallFeed.Push(shown.Levels, center, span);

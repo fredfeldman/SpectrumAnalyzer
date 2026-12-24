@@ -92,6 +92,8 @@
                   <ui:UiComboField Margin="0,12,0,0" Label="Detector" ItemsSource="{Binding DetectorChoices}" SelectedItem="{Binding Detector}" />
                   <ui:UiComboField Margin="0,12,0,0" Label="FFT window" ItemsSource="{Binding WindowChoices}" SelectedItem="{Binding Window}" />
                   <ui:UiNumericField Margin="0,12,0,0" Label="Average of traces" Minimum="1" Maximum="1000" Value="{Binding AverageCount}" />
+                  <ui:UiComboField Margin="0,12,0,0" Label="Steady the trace" ItemsSource="{Binding SteadyChoices}" SelectedItem="{Binding Steady}"
+                                   ToolTip="Less flicker in the drawn trace and its holds. Signals that rise by 10 dB still show at once. The marker table, measurements, the waterfall and files keep the true levels." />
                   <ui:UiToggleSwitch Margin="0,16,0,0" Content="Full bandwidth without gaps" IsChecked="{Binding FullBandwidth}"
                                      ToolTip="Sees all the radio can receive at once, up to its bandwidth. A spike shows in the middle." />
                   <ui:UiToggleSwitch Margin="0,12,0,0" Content="Maximum hold" IsChecked="{Binding ShowMaxHold}" />

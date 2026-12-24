@@ -13,6 +13,8 @@ public sealed class AppSettings
     public string Window { get; set; } = "BlackmanHarris";
     public string Detector { get; set; } = "Peak";
     public int AverageCount { get; set; } = 1;
+    /// <summary>In seconds.</summary>
+    public double Steady { get; set; } = 0.25;
     public double ReferenceLevel { get; set; } = -20;
     public double LevelRange { get; set; } = 100;
     public string Palette { get; set; } = "Classic";
