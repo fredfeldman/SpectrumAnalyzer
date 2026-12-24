@@ -7,8 +7,12 @@ using RadioLibrary.Dsp;
 using SpectrumAnalyzer.Devices;
 using SpectrumAnalyzer.Engine;
 using UILibrary.Wpf.Controls;
+using UILibrary.Wpf.Theming;
 
 namespace SpectrumAnalyzer.App;
+
+/// <summary>A theme by its name in UILibrary, and as the menu calls it.</summary>
+public sealed record ThemeChoice(string Name, string Title);
 
 public sealed record Preset(string Name, double Start, double Stop)
 {
@@ -46,7 +50,7 @@ public sealed class MainViewModel : Observable
         _palette = Palettes.FirstOrDefault(c => c.Name == settings.Palette) ?? Palettes[0];
         _averageCount = Math.Max(1, settings.AverageCount);
         _steady = SteadyChoices.FirstOrDefault(c => c.Value == settings.Steady) ?? SteadyChoices[1];
-        (_reference, _range, _theme) = (settings.ReferenceLevel, settings.LevelRange, settings.Theme);
+        (_reference, _range, _theme) = (settings.ReferenceLevel, settings.LevelRange, Themes.Any(t => t.Name == settings.Theme) ? settings.Theme : Themes[0].Name);
 
         RunCommand = new(() => IsRunning = !IsRunning, () => IsConnected);
         SingleCommand = new(Single, () => IsConnected);
@@ -62,7 +66,6 @@ public sealed class MainViewModel : Observable
         DeleteMarkerCommand = new(DeleteMarker, () => SelectedMarker is not null);
         ClearMarkersCommand = new(ClearMarkers, () => Markers.Count > 0);
         CenterMarkerCommand = new(() => SetSpan(SelectedMarker!.Hz, Span), () => SelectedMarker is not null);
-        ThemeCommand = new(() => Theme = Theme == "ModernDark" ? "ModernLight" : "ModernDark");
         _timer = new(TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => UpdateReadouts(), _dispatcher);
     }
 
@@ -93,7 +96,6 @@ public sealed class MainViewModel : Observable
     public Command DeleteMarkerCommand { get; }
     public Command ClearMarkersCommand { get; }
     public Command CenterMarkerCommand { get; }
-    public Command ThemeCommand { get; }
 
     // ── Device ──
 
@@ -406,6 +408,14 @@ public sealed class MainViewModel : Observable
 
     private RfPalette _palette;
     public RfPalette Palette { get => _palette; set { if (value is not null) Set(ref _palette, value); } }
+    /// <summary>Those of UILibrary, without the one for paper reports.</summary>
+    public static IReadOnlyList<ThemeChoice> Themes { get; } =
+    [
+        new(ThemeManager.ModernDark, "_Dark"), new(ThemeManager.ModernLight, "_Light"), new(ThemeManager.Spectrum, "_Spectrum"), new(ThemeManager.RadioConsole, "_Radio console"),
+        new(ThemeManager.ControlRoom, "_Control room"), new(ThemeManager.Workbench, "_Workbench"), new(ThemeManager.Paper, "_Paper"), new(ThemeManager.Bridge, "_Bridge"),
+        new(ThemeManager.Hologram, "_Hologram"), new(ThemeManager.Starship, "S_tarship"), new(ThemeManager.HighContrastDark, "High co_ntrast"),
+    ];
+
     private string _theme;
     public string Theme { get => _theme; set => Set(ref _theme, value); }
 

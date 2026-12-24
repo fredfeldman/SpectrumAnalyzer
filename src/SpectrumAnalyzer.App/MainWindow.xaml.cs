@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Win32;
 using RadioLibrary;
@@ -18,7 +19,13 @@ public partial class MainWindow : UiWindow
         Model = model;
         InitializeComponent();
         DataContext = model;
-        ThemeManager.Apply(Application.Current, model.Theme);
+        foreach (var theme in MainViewModel.Themes)
+        {
+            var item = new MenuItem { Header = theme.Title, Tag = theme.Name };
+            item.Click += (_, _) => model.Theme = theme.Name;
+            ThemeMenu.Items.Add(item);
+        }
+        ApplyTheme();
         model.PropertyChanged += OnModelChanged;
         SpectrumDrag = new(Spectrum, model.ShowChoice, model.HideChoice, model.ZoomTo);
         _ = new DragZoom(Waterfall, model.ShowChoice, model.HideChoice, model.ZoomTo);
@@ -36,9 +43,15 @@ public partial class MainWindow : UiWindow
 
     internal void ShowLevelPane() => Host.Activate(LevelPane);
 
+    private void ApplyTheme()
+    {
+        ThemeManager.Apply(Application.Current, Model.Theme);
+        foreach (MenuItem item in ThemeMenu.Items) item.IsChecked = (string)item.Tag == Model.Theme;
+    }
+
     private void OnModelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(MainViewModel.Theme)) ThemeManager.Apply(Application.Current, Model.Theme);
+        if (e.PropertyName == nameof(MainViewModel.Theme)) ApplyTheme();
         if (e.PropertyName != nameof(MainViewModel.ShowWaterfall)) return;
         if (!Model.ShowWaterfall) _waterfallHeight = WaterfallRow.Height;
         WaterfallRow.Height = Model.ShowWaterfall ? _waterfallHeight : new GridLength(0);

@@ -60,10 +60,13 @@ public partial class App : Application
         window.ShowLevelPane();
         await Task.Delay(500);
         await Save("level");
-        model.Theme = "ModernLight";
-        await Task.Delay(500);
-        await Save("light");
-        model.Theme = "ModernDark";
+        foreach (var theme in MainViewModel.Themes.Skip(1))
+        {
+            model.Theme = theme.Name;
+            await Task.Delay(500);
+            await Save("theme-" + theme.Name);
+        }
+        model.Theme = MainViewModel.Themes[0].Name;
         model.ShowMaxHold = model.ShowChannel = false;
         model.ClearMarkers();
         System.Windows.Point At(double hz) => new(window.Spectrum.PositionOf(hz), window.Spectrum.PlotArea.Top + 40);

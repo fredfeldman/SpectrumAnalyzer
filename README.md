@@ -39,6 +39,7 @@ dotnet run --project src/SpectrumAnalyzer.App
 - Spans that fit beside the spike in the middle of the receiver are seen in real time. Wider ones are put together from tunings that leave the spike out. *Full bandwidth without gaps* sees all at once, with the spike.
 - *Steady the trace* takes flicker out of the drawn trace and its holds. The marker table, channel power, the waterfall and CSV files keep the true levels.
 - **Levels are in dBFS, not dBm**, except with a tinySA. For dBm, measure a known signal and set *Level offset*. It holds for that frequency and gain only.
+- *View*, *Theme* has eleven looks. *Spectrum* has black displays, for weak signals.
 - When *Overload* shows, reduce the gain: an overloaded radio shows signals that are not there.
 
 ## Test
